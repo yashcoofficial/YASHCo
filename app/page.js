@@ -350,6 +350,38 @@ export default function App() {
   }, [token, api])
 
   useEffect(() => {
+    if (!token || !user || user.role === 'admin') return
+
+    const inactivityTimeoutMs = 60 * 60 * 1000
+    const activityEvents = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click']
+    let timeoutId
+    const logoutForInactivity = () => {
+      api('/auth/logout', { method: 'POST' }).catch(error => {
+        console.error('Could not revoke the inactive customer session', error)
+      })
+      localStorage.removeItem('yash_token')
+      setToken(null)
+      setUser(null)
+      setAuthModalOpen(false)
+      setPendingCheckout(false)
+      navigate('home')
+      toast.info('You have been signed out due to inactivity.')
+    }
+    const resetInactivityTimeout = () => {
+      window.clearTimeout(timeoutId)
+      timeoutId = window.setTimeout(logoutForInactivity, inactivityTimeoutMs)
+    }
+
+    activityEvents.forEach(event => window.addEventListener(event, resetInactivityTimeout, { passive: true }))
+    resetInactivityTimeout()
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      activityEvents.forEach(event => window.removeEventListener(event, resetInactivityTimeout))
+    }
+  }, [token, user, api, navigate])
+
+  useEffect(() => {
     if (!user) {
       setFirstOrderOfferEligible(null)
       return
@@ -3090,7 +3122,7 @@ function AdminSettings() {
           </div>
           <div className="grid gap-8 lg:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="privacy-policy">Privacy Policy</Label><Textarea id="privacy-policy" rows={12} className="rounded-none" value={form.privacyPolicy || ''} onChange={e => setField('privacyPolicy', e.target.value)} placeholder="Enter your privacy policy..." /></div>
-            <div className="space-y-2"><Label htmlFor="refund-policy">Refund Policy</Label><Textarea id="refund-policy" rows={12} className="rounded-none" value={form.refundPolicy || ''} onChange={e => setField('refundPolicy', e.target.value)} placeholder="Enter your refund policy..." /></div>
+            <div className="space-y-2"><Label htmlFor="refund-policy">Return &amp; Refund Policy</Label><Textarea id="refund-policy" rows={12} className="rounded-none" value={form.refundPolicy || ''} onChange={e => setField('refundPolicy', e.target.value)} placeholder="Enter your return and refund policy..." /></div>
             <div className="space-y-2"><Label htmlFor="shipping-policy">Shipping Policy</Label><Textarea id="shipping-policy" rows={12} className="rounded-none" value={form.shippingPolicy || ''} onChange={e => setField('shippingPolicy', e.target.value)} placeholder="Enter your shipping policy..." /></div>
             <div className="space-y-2"><Label htmlFor="terms-of-service">Terms of Service</Label><Textarea id="terms-of-service" rows={12} className="rounded-none" value={form.termsOfService || ''} onChange={e => setField('termsOfService', e.target.value)} placeholder="Enter your terms of service..." /></div>
           </div>
@@ -4172,7 +4204,7 @@ function Footer() {
 
 const POLICY_PAGES = [
   { slug: 'privacy-policy', title: 'Privacy Policy', settingKey: 'privacyPolicy' },
-  { slug: 'refund-policy', title: 'Refund Policy', settingKey: 'refundPolicy' },
+  { slug: 'refund-policy', title: 'Return & Refund Policy', settingKey: 'refundPolicy' },
   { slug: 'shipping-policy', title: 'Shipping Policy', settingKey: 'shippingPolicy' },
   { slug: 'terms-of-service', title: 'Terms of Service', settingKey: 'termsOfService' },
 ]
