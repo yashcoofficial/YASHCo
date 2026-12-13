@@ -16,7 +16,7 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: 'YASH — Own Every Moment',
+  title: 'YASH | Own Every Moment',
   description: 'YASH Maison — A curated house of quiet luxury. Own Every Moment.',
   icons: {
     icon: [
