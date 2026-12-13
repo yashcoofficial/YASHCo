@@ -261,6 +261,7 @@ export default function App() {
   const [collections, setCollections] = useState([])
   const [cart, setCart] = useState([])
   const [promoCode, setPromoCode] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
   const [wishlist, setWishlist] = useState([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
@@ -513,6 +514,8 @@ export default function App() {
     updateQty,
     removeFromCart,
     clearCart,
+    searchQuery,
+    setSearchQuery,
     wishlist,
     toggleWishlist,
     api,
@@ -530,7 +533,7 @@ export default function App() {
     requestCheckoutAccess,
     feedbackOpen,
     setFeedbackOpen,
-  }), [view, navigate, user, firstOrderOfferEligible, token, settings, collections, cart, promoCode, wishlist, api, cartOpen, menuOpen, transparentLogo, allProducts, authModalOpen, pendingCheckout, requestCheckoutAccess, feedbackOpen, setAuth, setSettings, setCollections, addToCart, updateQty, removeFromCart, clearCart, toggleWishlist, setCartOpen, setMenuOpen, setAllProducts, setAuthModalOpen, setPendingCheckout, setFeedbackOpen])
+  }), [view, navigate, user, firstOrderOfferEligible, token, settings, collections, cart, promoCode, searchQuery, wishlist, api, cartOpen, menuOpen, transparentLogo, allProducts, authModalOpen, pendingCheckout, requestCheckoutAccess, feedbackOpen, setAuth, setSettings, setCollections, addToCart, updateQty, removeFromCart, clearCart, toggleWishlist, setCartOpen, setMenuOpen, setAllProducts, setAuthModalOpen, setPendingCheckout, setFeedbackOpen])
 
   if (!settings) return <div className="min-h-screen flex items-center justify-center bg-background"><Loader /></div>
 
@@ -693,8 +696,9 @@ function AnnouncementBar() {
 }
 
 const Header = memo(function Header() {
-  const { navigate, user, cart, settings, setCartOpen, setMenuOpen, view, transparentLogo, collections } = useApp()
+  const { navigate, user, cart, settings, setCartOpen, setMenuOpen, view, transparentLogo, collections, searchQuery, setSearchQuery } = useApp()
   const [scrolled, setScrolled] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   useEffect(() => {
     let frame = 0
     const onScroll = () => {
@@ -708,6 +712,9 @@ const Header = memo(function Header() {
       window.removeEventListener('scroll', onScroll)
     }
   }, [])
+  useEffect(() => {
+    if (view.name !== 'home') setSearchOpen(false)
+  }, [view.name])
   const cartCount = cart.reduce((s, x) => s + x.qty, 0)
   const transparent = view.name === 'home' && !scrolled
   const logoSrc = transparentLogo || settings.logoUrl
@@ -736,7 +743,7 @@ const Header = memo(function Header() {
           <img src={logoSrc} alt={settings.brand} className={cx('h-12 md:h-14 object-contain', !transparentLogo && 'mix-blend-multiply', transparent && 'md:brightness-0 md:invert')} />
         </button>
         <div className={cx('flex items-center gap-4 flex-1 justify-end', transparent ? 'text-foreground md:text-white' : 'text-foreground')}>
-          <button onClick={() => navigate('shop')} className="hidden md:block"><Search className="w-4 h-4" /></button>
+          <button type="button" aria-label="Open search" aria-expanded={searchOpen} onClick={() => { navigate('home'); setSearchOpen(true) }}><Search className="w-4 h-4" /></button>
           {user
             ? <button onClick={() => navigate(user.role === 'admin' ? 'admin' : 'dashboard')} className="text-[11px] tracking-editorial uppercase hidden md:flex items-center gap-2"><User className="w-4 h-4" /> {user.role === 'admin' ? 'Admin' : 'Account'}</button>
             : <button onClick={() => navigate('login')} className="text-[11px] tracking-editorial uppercase hidden md:flex items-center gap-2"><User className="w-4 h-4" />Sign In</button>
@@ -747,6 +754,15 @@ const Header = memo(function Header() {
           </button>
         </div>
       </div>
+      {searchOpen && (
+        <form onSubmit={event => { event.preventDefault(); setSearchOpen(false); navigate('shop') }} className="border-t border-border bg-background px-4 py-4 md:px-8">
+          <div className="mx-auto flex max-w-2xl items-center gap-3">
+            <Input autoFocus aria-label="What you are looking for?" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="What you are looking for?" className="h-12 rounded-none" />
+            <button type="submit" className="text-[11px] tracking-editorial uppercase">Search</button>
+            <button type="button" aria-label="Close search" onClick={() => setSearchOpen(false)}><X className="h-4 w-4" /></button>
+          </div>
+        </form>
+      )}
     </header>
   )
 })
@@ -1443,9 +1459,9 @@ function PromoBannerSection({ section }) {
 
 // ---------- Shop ----------
 function ShopView() {
-  const { api, view, collections, allProducts, settings, navigate } = useApp()
+  const { api, view, collections, allProducts, settings, navigate, searchQuery, setSearchQuery } = useApp()
   const [products, setProducts] = useState([])
-  const [filters, setFilters] = useState({ collection: view.name === 'perfume' ? 'perfume' : view.params.collection || '', size: '', color: '', minPrice: '', maxPrice: '', search: '', sort: '' })
+  const [filters, setFilters] = useState({ collection: view.name === 'perfume' ? 'perfume' : view.params.collection || '', size: '', color: '', minPrice: '', maxPrice: '', search: searchQuery, sort: '' })
   const [loading, setLoading] = useState(true)
   const activeCollection = collections.find(collection => collection.slug === filters.collection)
   const categoryParent = activeCollection?.parentSlug
@@ -1501,7 +1517,7 @@ function ShopView() {
                 <Label className="sr-only" htmlFor="shop-search">Search pieces</Label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="shop-search" value={filters.search} onChange={e => setFilters(f => ({ ...f, search: e.target.value }))} placeholder="Search pieces..." className="h-12 rounded-none pl-10 text-center" />
+                  <Input id="shop-search" value={filters.search} onChange={e => { setSearchQuery(e.target.value); setFilters(f => ({ ...f, search: e.target.value })) }} placeholder="What you are looking for?" className="h-12 rounded-none pl-10 text-center" />
                 </div>
               </div>
               {categoryItems.length > 0 && (
