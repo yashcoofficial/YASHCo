@@ -601,7 +601,7 @@ function AuthGateModal() {
       setAuth(r.token, r.user)
       toast.success(`Welcome, ${r.user.name}`)
       if (!pendingCheckout) {
-        navigate(r.user.role === 'admin' ? 'admin' : 'dashboard')
+        navigate(r.user.role === 'admin' ? 'admin' : 'home')
       }
     } catch (e) {
       toast.error(e.message)
@@ -1948,7 +1948,7 @@ function LoginView() {
   const [loading, setLoading] = useState(false)
   const submit = async () => {
     setLoading(true)
-    try { const r = await api('/auth/login', { method: 'POST', body: form }); setAuth(r.token, r.user); toast.success(`Welcome, ${r.user.name}`); navigate(r.user.role === 'admin' ? 'admin' : 'dashboard') }
+    try { const r = await api('/auth/login', { method: 'POST', body: form }); setAuth(r.token, r.user); toast.success(`Welcome, ${r.user.name}`); navigate(r.user.role === 'admin' ? 'admin' : 'home') }
     catch (e) { toast.error(e.message) }
     finally { setLoading(false) }
   }
