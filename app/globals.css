@@ -91,8 +91,7 @@
     }
 
     .hero-title,
-    .hero-subtitle,
-    .hero-cta {
+    .hero-subtitle {
       max-width: 100%;
       overflow-wrap: anywhere;
     }
@@ -107,12 +106,5 @@
       width: 100%;
     }
 
-    .hero-cta {
-      align-self: center;
-      white-space: normal !important;
-      height: auto !important;
-      min-height: 3rem;
-      padding-inline: 1.25rem !important;
-    }
   }
 }

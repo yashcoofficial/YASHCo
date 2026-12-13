@@ -999,7 +999,6 @@ function HomeView() {
               heroSize === 'sm' && 'text-3xl sm:text-4xl md:text-5xl lg:text-6xl',
             )}><RichTextContent value={heroTitle} /></h1>}
             {hasRichTextContent(heroSubtitle) && <div className="hero-subtitle text-white/85 mt-4 sm:mt-6 max-w-[min(100%,36rem)] text-sm md:text-base leading-relaxed"><RichTextContent value={heroSubtitle} /></div>}
-            <Button onClick={() => navigate('shop')} className="hero-cta mt-8 sm:mt-10 rounded-none bg-white text-black hover:bg-white/90 h-12 px-6 sm:px-10 tracking-editorial uppercase text-xs max-w-full whitespace-nowrap">{settings.heroCtaLabel || 'Discover the Collection'}</Button>
           </div>
         </section>
       )
@@ -3008,7 +3007,6 @@ function AdminSettings() {
         <Label>Hero Title</Label><Input className="rounded-none" value={form.heroTitle} onChange={e => setField('heroTitle', e.target.value)} />
         <Label>Hero Subtitle</Label><Textarea className="rounded-none" value={form.heroSubtitle} onChange={e => setField('heroSubtitle', e.target.value)} />
         <Label>Hero Image URL</Label><Input className="rounded-none" value={form.heroImage} onChange={e => setField('heroImage', e.target.value)} />
-        <Label>Hero CTA Label</Label><Input className="rounded-none" value={form.heroCtaLabel || ''} onChange={e => setField('heroCtaLabel', e.target.value)} />
       </div>
       <div className="space-y-3 border-t border-border pt-6">
         <h4 className="font-serif text-xl">About</h4>
@@ -3138,7 +3136,6 @@ const HOME_SECTION_DEFS = [
       { key: 'heroEyebrow', label: 'Season Label / Eyebrow', type: 'text', placeholder: 'Season 01 — Nocturne' },
       { key: 'heroTitle', label: 'Main Title', type: 'richtext', placeholder: 'Own Every Moment' },
       { key: 'heroSubtitle', label: 'Subtitle', type: 'richtext', placeholder: 'A curated house of quiet luxury…' },
-      { key: 'heroCtaLabel', label: 'CTA Button Label', type: 'text', placeholder: 'Discover the Collection' },
       {
         key: 'heroHeight', label: 'Banner Height', type: 'select', options: [
           { value: '60vh', label: '60vh — Small' }, { value: '70vh', label: '70vh — Medium' }, { value: '80vh', label: '80vh — Large' }, { value: '92vh', label: '92vh — Full Screen' },
@@ -3168,8 +3165,7 @@ const HOME_SECTION_DEFS = [
         <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '16px', textAlign: s.heroTextAlign || 'left', color: 'white' }}>
           <div style={{ fontSize: '8px', letterSpacing: '0.3em', textTransform: 'uppercase', opacity: 0.7, marginBottom: '4px' }}>{s.heroEyebrow || 'Season 01 — Nocturne'}</div>
           <div style={{ fontFamily: 'Georgia,serif', fontSize: '22px', lineHeight: 1.1, fontWeight: 300, marginBottom: '6px' }}><RichTextContent value={s.heroTitle || 'Own Every Moment'} /></div>
-          <div style={{ fontSize: '8px', opacity: 0.7, marginBottom: '8px', maxWidth: '200px', margin: s.heroTextAlign === 'center' ? '0 auto 8px' : '0 0 8px' }}><RichTextContent value={s.heroSubtitle || ''} /></div>
-          <div style={{ display: 'inline-block', background: 'white', color: '#111', fontSize: '7px', letterSpacing: '0.15em', textTransform: 'uppercase', padding: '5px 14px' }}>{s.heroCtaLabel || 'Discover the Collection'}</div>
+          <div style={{ fontSize: '8px', opacity: 0.7, maxWidth: '200px', margin: s.heroTextAlign === 'center' ? '0 auto' : '0' }}><RichTextContent value={s.heroSubtitle || ''} /></div>
         </div>
       </div>
     )
