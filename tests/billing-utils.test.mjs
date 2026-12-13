@@ -30,25 +30,34 @@ test('applies no T-shirt offer and keeps totals unchanged', async () => {
   })
 })
 
-test('YASH15 requires a valid code and subtotal above 4999', async () => {
+test('FIRSTORDER10 applies without a minimum subtotal and rejects invalid codes', async () => {
   const { calculateBill } = await import('../lib/billing-utils.mjs')
 
   assert.equal(calculateBill([{ price: 5000, qty: 1 }], 0).discount, 0)
-  assert.equal(calculateBill([{ price: 4999, qty: 1 }], 0, 'YASH15').discountEligible, false)
+  assert.equal(calculateBill([{ price: 499, qty: 1 }], 0, 'FIRSTORDER10').discount, 50)
   assert.equal(calculateBill([{ price: 5000, qty: 1 }], 0, 'OTHER15').discountEligible, false)
 })
 
-test('YASH15 discounts merchandise subtotal and preserves shipping', async () => {
+test('FIRSTORDER10 discounts merchandise subtotal and preserves shipping', async () => {
   const { calculateBill } = await import('../lib/billing-utils.mjs')
-  const bill = calculateBill([{ price: 5000, qty: 1 }], 120, ' yash15 ')
+  const bill = calculateBill([{ price: 5000, qty: 1 }], 120, ' firstorder10 ')
 
   assert.deepEqual(bill, {
     subtotal: 5000,
-    discount: 750,
+    discount: 500,
     shipping: 120,
-    total: 4370,
+    total: 4620,
     discountEligible: true,
   })
+})
+
+test('FIRSTORDER10 is limited to the customer first order', async () => {
+  const { isPromoCodeEligible } = await import('../lib/billing-utils.mjs')
+
+  assert.equal(isPromoCodeEligible(' firstorder10 ', false), true)
+  assert.equal(isPromoCodeEligible('FIRSTORDER10', true), false)
+  assert.equal(isPromoCodeEligible('ROHAN20', true), true)
+  assert.equal(isPromoCodeEligible('UNKNOWN', false), false)
 })
 
 test('ROHAN applies 20% to each product without a minimum order', async () => {
@@ -71,7 +80,7 @@ test('rejects combined or unknown coupon codes', async () => {
   const { calculateBill } = await import('../lib/billing-utils.mjs')
   const items = [{ price: 6000, qty: 1 }]
 
-  assert.equal(calculateBill(items, 0, 'YASH15 ROHAN20').discountEligible, false)
+  assert.equal(calculateBill(items, 0, 'FIRSTORDER10 ROHAN20').discountEligible, false)
   assert.equal(calculateBill(items, 0, 'ROHAN').discountEligible, false)
   assert.equal(calculateBill(items, 0, 'UNKNOWN').discount, 0)
 })

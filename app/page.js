@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { buildRouteForView, getBoutiqueNavItems, getVisibleNavItems, resolveViewFromPath } from '@/lib/navigation'
 import { validateCheckoutForm } from '@/lib/checkout-utils.mjs'
-import { calculateBill, getDiscountPercentage, getOfferPrice, PROMO_CODE, PROMO_MINIMUM_SUBTOTAL, ROHAN_CODE } from '@/lib/billing-utils.mjs'
+import { calculateBill, getDiscountPercentage, getOfferPrice, PROMO_CODE, ROHAN_CODE } from '@/lib/billing-utils.mjs'
 import { resolveColorValue, getColorSwatches } from '@/lib/color-utils.mjs'
 import { getStockStatusText } from '@/lib/stock-utils'
 
@@ -68,13 +68,6 @@ function getBespokeWorks(collection) {
 
   return (Array.isArray(collection?.images) ? collection.images : [])
     .map(image => ({ image, description: '' }))
-}
-
-function hasBespokeContent(settings) {
-  return (Array.isArray(settings?.bespokeImages) && settings.bespokeImages.some(Boolean))
-    || (Array.isArray(settings?.bespokeCollections) && settings.bespokeCollections.some(collection => (
-      collection && (collection.name || collection.description || getBespokeWorks(collection).some(work => work.image || work.description))
-    )))
 }
 
 function getNavigationCategories(link, collections = []) {
@@ -126,8 +119,9 @@ function getBillDiscountLabel(items = []) {
   return 'Promo code discount'
 }
 
-function getBillOfferNote(items = []) {
-  return `Use code ${PROMO_CODE} for 15% off orders above ₹${PROMO_MINIMUM_SUBTOTAL.toLocaleString('en-IN')}.`
+function getBillOfferNote(firstOrderOfferEligible) {
+  if (firstOrderOfferEligible === false) return 'The first-order offer is only available on your first order.'
+  return `Use code ${PROMO_CODE} for 10% off your first order.`
 }
 
 function printCourierBill(order, currencySymbol = '₹') {
@@ -262,6 +256,7 @@ export default function App() {
   const [view, setView] = useState(getInitialView)
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(null)
+  const [firstOrderOfferEligible, setFirstOrderOfferEligible] = useState(null)
   const [settings, setSettings] = useState(null)
   const [collections, setCollections] = useState([])
   const [cart, setCart] = useState([])
@@ -353,11 +348,35 @@ export default function App() {
     return () => { mounted = false }
   }, [token, api])
 
+  useEffect(() => {
+    if (!user) {
+      setFirstOrderOfferEligible(null)
+      return
+    }
+
+    let mounted = true
+    setFirstOrderOfferEligible(null)
+    api('/orders/eligibility')
+      .then(result => { if (mounted) setFirstOrderOfferEligible(result.firstOrderOfferEligible) })
+      .catch(error => {
+        console.error('Could not check first-order offer eligibility', error)
+        if (mounted) setFirstOrderOfferEligible(false)
+      })
+
+    return () => { mounted = false }
+  }, [user?.id, api])
+
+  useEffect(() => {
+    if (firstOrderOfferEligible === false) {
+      setPromoCode(current => current === PROMO_CODE ? '' : current)
+    }
+  }, [firstOrderOfferEligible])
+
   useEffect(() => { localStorage.setItem('yash_cart', JSON.stringify(cart)) }, [cart])
 
   useEffect(() => {
-    if (!['home', 'dashboard'].includes(view.name) || sessionStorage.getItem('yash15_welcome_seen')) return
-    sessionStorage.setItem('yash15_welcome_seen', 'true')
+    if (!['home', 'dashboard'].includes(view.name) || sessionStorage.getItem('firstorder10_welcome_seen')) return
+    sessionStorage.setItem('firstorder10_welcome_seen', 'true')
     const timeout = window.setTimeout(() => setPromoPopupOpen(true), 4500)
     return () => window.clearTimeout(timeout)
   }, [view.name])
@@ -479,6 +498,8 @@ export default function App() {
     view,
     navigate,
     user,
+    firstOrderOfferEligible,
+    setFirstOrderOfferEligible,
     token,
     setAuth,
     settings,
@@ -509,7 +530,7 @@ export default function App() {
     requestCheckoutAccess,
     feedbackOpen,
     setFeedbackOpen,
-  }), [view, navigate, user, token, settings, collections, cart, promoCode, wishlist, api, cartOpen, menuOpen, transparentLogo, allProducts, authModalOpen, pendingCheckout, requestCheckoutAccess, feedbackOpen, setAuth, setSettings, setCollections, addToCart, updateQty, removeFromCart, clearCart, toggleWishlist, setCartOpen, setMenuOpen, setAllProducts, setAuthModalOpen, setPendingCheckout, setFeedbackOpen])
+  }), [view, navigate, user, firstOrderOfferEligible, token, settings, collections, cart, promoCode, wishlist, api, cartOpen, menuOpen, transparentLogo, allProducts, authModalOpen, pendingCheckout, requestCheckoutAccess, feedbackOpen, setAuth, setSettings, setCollections, addToCart, updateQty, removeFromCart, clearCart, toggleWishlist, setCartOpen, setMenuOpen, setAllProducts, setAuthModalOpen, setPendingCheckout, setFeedbackOpen])
 
   if (!settings) return <div className="min-h-screen flex items-center justify-center bg-background"><Loader /></div>
 
@@ -556,9 +577,9 @@ function WelcomePromoDialog({ open, onOpenChange }) {
       <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-none border border-accent bg-background p-8 text-foreground sm:p-10">
         <div className="text-[10px] uppercase tracking-[0.24em] text-accent">A welcome from YASH</div>
         <DialogHeader className="items-center text-center">
-          <DialogTitle className="font-serif text-4xl font-normal">Get 15% Off</DialogTitle>
+          <DialogTitle className="font-serif text-4xl font-normal">Get 10% Off</DialogTitle>
         </DialogHeader>
-        <DialogDescription className="text-center text-sm leading-relaxed text-muted-foreground">On orders above ₹4,999.</DialogDescription>
+        <DialogDescription className="text-center text-sm leading-relaxed text-muted-foreground">Enjoy 10% off your first order.</DialogDescription>
         <div className="border border-dashed border-accent/70 py-4 text-center font-serif text-2xl tracking-[0.18em]">{PROMO_CODE}</div>
         <Button className="h-12 w-full rounded-none bg-accent text-xs uppercase tracking-editorial text-accent-foreground hover:bg-accent/90" onClick={() => { onOpenChange(false); navigate('login') }}>
           Sign In or Create Account <ArrowRight className="ml-2 h-4 w-4" />
@@ -777,7 +798,7 @@ const MobileMenu = memo(function MobileMenu() {
 })
 
 const CartDrawer = memo(function CartDrawer() {
-  const { cartOpen, setCartOpen, cart, promoCode, updateQty, removeFromCart, navigate, settings, requestCheckoutAccess } = useApp()
+  const { cartOpen, setCartOpen, cart, promoCode, updateQty, removeFromCart, navigate, settings, requestCheckoutAccess, firstOrderOfferEligible } = useApp()
   const shipping = cart.reduce((sum, item) => sum + (Number(item.shipping) || 0) * item.qty, 0)
   const bill = calculateBill(cart, shipping, promoCode)
   return (
@@ -816,12 +837,12 @@ const CartDrawer = memo(function CartDrawer() {
               ))}
             </div>
             <div className="border-t border-border pt-4 space-y-4">
-              <PromoCodeField subtotal={bill.subtotal} currencySymbol={settings.currencySymbol} />
+              <PromoCodeField subtotal={bill.subtotal} />
               <div className="flex justify-between text-sm"><span className="tracking-editorial uppercase text-xs">Subtotal</span><span>{money(bill.subtotal, settings.currencySymbol)}</span></div>
               {bill.discountEligible && <div className="flex justify-between text-sm text-accent"><span>{getBillDiscountLabel(cart)}</span><span>-{money(bill.discount, settings.currencySymbol)}</span></div>}
               <div className="flex justify-between text-sm"><span className="tracking-editorial uppercase text-xs">Shipping</span><span className={shipping === 0 ? 'text-accent tracking-editorial text-xs' : ''}>{shipping === 0 ? 'COMPLIMENTARY SHIPPING' : money(shipping, settings.currencySymbol)}</span></div>
               <div className="flex justify-between font-serif text-lg pt-3 border-t border-border"><span>Total</span><span>{money(bill.total, settings.currencySymbol)}</span></div>
-              {getBillOfferNote(cart) && <p className="text-xs text-muted-foreground">{getBillOfferNote(cart)}</p>}
+              <p className="text-xs text-muted-foreground">{getBillOfferNote(firstOrderOfferEligible)}</p>
               <Button className="w-full rounded-none h-12 tracking-editorial uppercase text-xs" onClick={() => { setCartOpen(false); requestCheckoutAccess() }}>Proceed to Checkout</Button>
             </div>
           </>}
@@ -830,8 +851,8 @@ const CartDrawer = memo(function CartDrawer() {
   )
 })
 
-function PromoCodeField({ subtotal, currencySymbol }) {
-  const { promoCode, setPromoCode } = useApp()
+function PromoCodeField({ subtotal }) {
+  const { promoCode, setPromoCode, user, firstOrderOfferEligible } = useApp()
   const [code, setCode] = useState(promoCode)
   const [error, setError] = useState('')
   const normalizedCode = code.trim().toUpperCase()
@@ -846,7 +867,16 @@ function PromoCodeField({ subtotal, currencySymbol }) {
       setError('Enter a valid promo code.')
       return
     }
-    setPromoCode(PROMO_CODE)
+    if (normalizedCode === PROMO_CODE && user && firstOrderOfferEligible === false) {
+      setPromoCode('')
+      setError(`${PROMO_CODE} is only valid on your first order.`)
+      return
+    }
+    if (normalizedCode === PROMO_CODE && user && firstOrderOfferEligible === null) {
+      setError('Checking first-order offer eligibility. Please try again.')
+      return
+    }
+    setPromoCode(normalizedCode)
     setError('')
   }
 
@@ -865,7 +895,7 @@ function PromoCodeField({ subtotal, currencySymbol }) {
         </Button>
       </div>
       {promoCode === PROMO_CODE
-        ? <p className="text-xs text-accent">{subtotal > PROMO_MINIMUM_SUBTOTAL ? 'YASH15 applied: 15% off.' : `Code saved. Add ${money(PROMO_MINIMUM_SUBTOTAL - subtotal + 1, currencySymbol)} to qualify.`}</p>
+        ? <p className="text-xs text-accent">{subtotal > 0 ? `${PROMO_CODE} applied: 10% off your first order.` : 'Add products to apply your discount.'}</p>
         : promoCode === ROHAN_CODE
           ? <p className="text-xs text-accent">20% discount applied to your products.</p>
           : error && <p className="text-xs text-red-600">{error}</p>}
@@ -1183,7 +1213,7 @@ function HomeView() {
 
   return (
     <div>
-      {sectionOrder.map(id => vis[id] === false && !(id === 'bespoke' && hasBespokeContent(settings)) ? null : renderSection(id))}
+      {sectionOrder.map(id => vis[id] === false ? null : renderSection(id))}
     </div>
   )
 }
@@ -1707,7 +1737,7 @@ function InquiryDialog({ open, onOpenChange, productId, productName }) {
 
 // ---------- Cart ----------
 function CartView() {
-  const { cart, promoCode, updateQty, removeFromCart, navigate, settings, requestCheckoutAccess } = useApp()
+  const { cart, promoCode, updateQty, removeFromCart, navigate, settings, requestCheckoutAccess, firstOrderOfferEligible } = useApp()
   const shipping = cart.reduce((sum, item) => sum + (Number(item.shipping) || 0) * item.qty, 0)
   const bill = calculateBill(cart, shipping, promoCode)
   return (
@@ -1739,12 +1769,12 @@ function CartView() {
           </div>
           <div className="mt-12 flex justify-end">
             <div className="w-full md:w-96 space-y-4">
-              <PromoCodeField subtotal={bill.subtotal} currencySymbol={settings.currencySymbol} />
+              <PromoCodeField subtotal={bill.subtotal} />
               <div className="flex justify-between"><span className="tracking-editorial uppercase text-xs">Subtotal</span><span>{money(bill.subtotal, settings.currencySymbol)}</span></div>
               {bill.discountEligible && <div className="flex justify-between text-accent"><span>{getBillDiscountLabel(cart)}</span><span>-{money(bill.discount, settings.currencySymbol)}</span></div>}
               <div className="flex justify-between"><span className="tracking-editorial uppercase text-xs">Shipping</span><span className={shipping === 0 ? 'text-accent tracking-editorial text-xs' : ''}>{shipping === 0 ? 'COMPLIMENTARY SHIPPING' : money(shipping, settings.currencySymbol)}</span></div>
               <div className="flex justify-between font-serif text-lg pt-3 border-t border-border"><span>Total</span><span>{money(bill.total, settings.currencySymbol)}</span></div>
-              {getBillOfferNote(cart) && <p className="text-xs text-muted-foreground">{getBillOfferNote(cart)}</p>}
+              <p className="text-xs text-muted-foreground">{getBillOfferNote(firstOrderOfferEligible)}</p>
               <Button className="w-full rounded-none h-12 tracking-editorial uppercase text-xs" onClick={() => requestCheckoutAccess()}>Proceed to Checkout</Button>
             </div>
           </div>
@@ -1755,7 +1785,7 @@ function CartView() {
 
 // ---------- Checkout ----------
 function CheckoutView() {
-  const { cart, promoCode, user, settings, api, navigate, clearCart, requestCheckoutAccess } = useApp()
+  const { cart, promoCode, user, settings, api, navigate, clearCart, requestCheckoutAccess, firstOrderOfferEligible, setFirstOrderOfferEligible } = useApp()
   const [form, setForm] = useState({
     customerName: user?.name || '', customerEmail: user?.email || '', customerPhone: '',
     line1: '', line2: '', city: '', state: '', pincode: '', country: 'India', notes: ''
@@ -1793,6 +1823,7 @@ function CheckoutView() {
           notes: form.notes,
         }
       })
+      setFirstOrderOfferEligible(false)
       clearCart()
       navigate('order-success', { orderNumber: r.order.orderNumber, orderId: r.order.id })
     } catch (e) { toast.error(e.message) } finally { setSubmitting(false) }
@@ -1863,12 +1894,12 @@ function CheckoutView() {
             ))}
           </div>
           <div className="pt-6 space-y-2 text-sm">
-            <PromoCodeField subtotal={bill.subtotal} currencySymbol={settings.currencySymbol} />
+            <PromoCodeField subtotal={bill.subtotal} />
             <div className="flex justify-between"><span>Subtotal</span><span>{money(bill.subtotal, settings.currencySymbol)}</span></div>
             {bill.discountEligible && <div className="flex justify-between text-accent"><span>{getBillDiscountLabel(cart)}</span><span>-{money(bill.discount, settings.currencySymbol)}</span></div>}
             <div className="flex justify-between"><span>Shipping</span><span className={shipping === 0 ? 'text-accent tracking-editorial text-xs' : ''}>{shipping === 0 ? 'COMPLIMENTARY SHIPPING' : money(shipping, settings.currencySymbol)}</span></div>
             <div className="flex justify-between font-serif text-lg pt-3 border-t border-border"><span>Total</span><span>{money(bill.total, settings.currencySymbol)}</span></div>
-            {getBillOfferNote(cart) && <p className="text-xs text-muted-foreground pt-2">{getBillOfferNote(cart)}</p>}
+            <p className="text-xs text-muted-foreground pt-2">{getBillOfferNote(firstOrderOfferEligible)}</p>
           </div>
           <div className="mt-6 text-xs text-muted-foreground bg-background/70 p-4 border border-border">
             Payment is arranged privately by our concierge after your order is confirmed. Submitting this form places a reserved enquiry with the atelier.
@@ -3590,8 +3621,7 @@ function AdminPageStudio() {
             {isHome ? (
               <div>
                 {allOrderedDefs.map((def, idx) => {
-                  const bespokeAlwaysVisible = def.id === 'bespoke' && hasBespokeContent(localSettings)
-                  const isHidden = homeSectionVisibility[def.id] === false && !bespokeAlwaysVisible
+                  const isHidden = homeSectionVisibility[def.id] === false
                   const isSelected = selectedSectionId === def.id
                   const isDragging = dragIdx === idx
                   const isDropTarget = dropIdx === idx
@@ -3630,10 +3660,9 @@ function AdminPageStudio() {
                         )}
                         {/* Visibility toggle */}
                         <button
-                          disabled={bespokeAlwaysVisible}
                           onClick={e => { e.stopPropagation(); toggleHomeVisibility(def.id) }}
                           className="absolute top-2 right-2 z-10 w-6 h-6 flex items-center justify-center rounded-sm hover:bg-black/10 transition-colors"
-                          title={bespokeAlwaysVisible ? 'Visible on the home page while Bespoke Collection content exists' : isHidden ? 'Show section' : 'Hide section'}
+                          title={isHidden ? 'Show section' : 'Hide section'}
                         >
                           {isHidden ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-muted-foreground" />}
                         </button>

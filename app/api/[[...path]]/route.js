@@ -4,7 +4,7 @@ import crypto from 'crypto'
 import nodemailer from 'nodemailer'
 import { v4 as uuidv4 } from 'uuid'
 import { DEFAULT_NAV_ITEMS } from '../../../lib/navigation.js'
-import { calculateBill, getOfferPrice, PROMO_CODE, ROHAN_CODE } from '../../../lib/billing-utils.mjs'
+import { calculateBill, getOfferPrice, isPromoCodeEligible, PROMO_CODE, ROHAN_CODE } from '../../../lib/billing-utils.mjs'
 
 // ---------- DB ----------
 let clientPromise
@@ -655,6 +655,15 @@ async function route(req, method, segments) {
       const shipping = orderItems.reduce((sum, item) => sum + item.shipping * item.qty, 0)
       const submittedPromoCode = String(body.promoCode || '').trim().toUpperCase()
       const promoCode = [PROMO_CODE, ROHAN_CODE].includes(submittedPromoCode) ? submittedPromoCode : ''
+      if (promoCode === PROMO_CODE) {
+        const previousOrder = await database.collection('orders').findOne(
+          { userId: user.id },
+          { projection: { _id: 1 } },
+        )
+        if (!isPromoCodeEligible(promoCode, Boolean(previousOrder))) {
+          return json({ error: `${PROMO_CODE} is only valid on your first order.` }, 400)
+        }
+      }
       const bill = calculateBill(orderItems, shipping, promoCode)
       const doc = {
         id: uuidv4(),
@@ -685,6 +694,14 @@ async function route(req, method, segments) {
       const filter = user.role === 'admin' ? {} : { userId: user.id }
       const items = (await database.collection('orders').find(filter).sort({ createdAt: -1 }).toArray()).map(stripId)
       return json({ orders: items })
+    }
+    if (method === 'GET' && rest.length === 1 && rest[0] === 'eligibility') {
+      const authErr = requireAuth(user); if (authErr) return authErr
+      const previousOrder = await database.collection('orders').findOne(
+        { userId: user.id },
+        { projection: { _id: 1 } },
+      )
+      return json({ firstOrderOfferEligible: !previousOrder })
     }
     if (method === 'GET' && rest.length === 1) {
       const authErr = requireAuth(user); if (authErr) return authErr
