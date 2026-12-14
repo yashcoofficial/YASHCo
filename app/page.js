@@ -2231,9 +2231,9 @@ function DashboardView() {
         <button className="text-xs tracking-editorial uppercase underline flex items-center gap-2" onClick={() => { setAuth(null, null); navigate('home') }}><LogOut className="w-3.5 h-3.5" /> Sign Out</button>
       </div>
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-transparent border-b border-border w-full justify-start rounded-none h-auto p-0">
+        <TabsList aria-label="Account sections" className="grid grid-cols-2 bg-transparent border-b border-border w-full justify-start rounded-none h-auto p-0 sm:flex">
           {['orders', 'wishlist', 'addresses', 'enquiries'].map(t => (
-            <TabsTrigger key={t} value={t} className="rounded-none data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent tracking-editorial uppercase text-xs px-6 py-3">{t}</TabsTrigger>
+            <TabsTrigger key={t} value={t} className="w-full rounded-none data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent tracking-editorial uppercase text-xs px-2 py-4 sm:w-auto sm:px-6 sm:py-3">{t}</TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value="orders" className="pt-8">
